@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  STAFF
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  QRIS
+  E_WALLET
+  CASH
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum DayType {
+  WEEKDAY
+  FRIDAY
+  SATURDAY
+}
+
+model Admin {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         AdminRole @default(ADMIN)
+  createAt     DateTime  @default(now())
+}
+
+model Villa {
+  id         String  @id @default(cuid())
+  name       String
+  location   String?
+  coordinate String?
+
+  guests    Int
+  beds      Int?
+  bedrooms  Int?
+  bathrooms Int?
+
+  facilities String[] @default([])
+  images     String[] @default([])
+
+  prices       VillaPrice[]
+  reservations Reservation[]
+  blockedDates VillaBlockedDates[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VillaPrice {
+  id      String  @id @default(cuid())
+  villaId String
+  dayType DayType
+  price   Int
+
+  villa Villa @relation(fields: [villaId], references: [id], onDelete: Cascade)
+
+  @@unique([villaId, dayType])
+  @@index([villaId])
+}
+
+model Reservation {
+  id            String        @id @default(cuid())
+  villaId       String
+  name          String
+  email         String
+  checkIn       DateTime      @db.Date
+  checkOut      DateTime      @db.Date
+  phoneNum      String
+  guestCount    Int
+  notes         String?
+  estimateTotal Int
+  paymentMethod PaymentMethod
+
+  status    ReservationStatus @default(PENDING)
+  expiredAt DateTime
+
+  villa Villa @relation(fields: [villaId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([villaId, status])
+  @@index([status, expiredAt])
+}
+
+model VillaBlockedDates {
+  id        String   @id @default(cuid())
+  villaId   String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  reason    String?
+
+  villa Villa @relation(fields: [villaId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([villaId, startDate, endDate])
+}
